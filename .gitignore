@@ -1,0 +1,6 @@
+/desktop/bin/
+/desktop/obj/
+/desktop/dist/
+/tests/desktop/bin/
+/tests/desktop/obj/
+/tests/node_modules/

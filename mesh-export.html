@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Сценарии mesh_export</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; background: #0f172a; color: #f1f5f9; }
+        nav, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        label { display: block; margin: 12px 0 4px; }
+        select, input, button { width: auto; border: 1px solid #64748b; border-radius: 6px; padding: 8px; background: #1e293b; color: inherit; font: inherit; max-width: 100%; }
+        button { cursor: pointer; }
+        button:disabled { opacity: .6; cursor: default; }
+        button.primary { background: #155e75; border-color: #67e8f9; }
+        #run { margin-top: 13px; }
+        #draft input:not([type=checkbox]), #draft select { width: 100%; }
+        #create-draft { margin-top: 12px; }
+        #preview input[type=number] { width: 64px; }
+        #hint { color: #cbd5e1; }
+        #status { margin: 12px 0; white-space: pre-wrap; }
+        #preview { overflow: auto; max-height: 290px; border: 1px solid #475569; border-radius: 6px; margin: 8px 0; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { padding: 6px 9px; text-align: left; border-bottom: 1px solid #334155; vertical-align: top; }
+        th { background: #19253d; position: sticky; top: 0; }
+        [hidden] { display: none !important; }
+    </style>
+    <script src="mesh-export-ui.js" defer></script>
+</head>
+<body>
+    <nav aria-label="Разделы МЭШ">
+        <button type="button" data-route="schedule">Расписание и ДЗ</button>
+        <button type="button" data-route="journal">Журнал и посещаемость</button>
+        <button type="button" data-route="planning">Планирование КТП</button>
+    </nav>
+    <form id="workflow">
+        <label for="mode">Сценарий</label>
+        <select id="mode">
+            <option value="ktp-pdf">Создать КТП из PDF</option>
+            <option value="word">КТП из Word · mesh_export</option>
+            <option value="word-native">Просмотр рабочей программы Word</option>
+            <option value="pair">Оценки из ODS · одна пара</option>
+            <option value="five-pairs">Оценки из ODS · пять пар</option>
+            <option value="attendance">Сверка списков «Н»</option>
+            <option value="performance">Заполнить копию ведомости CSV</option>
+        </select>
+        <p id="hint"></p>
+        <label for="first" id="first-label"></label>
+        <input id="first" type="file" required>
+        <div id="second-field" hidden>
+            <label for="second" id="second-label"></label>
+            <input id="second" type="file" accept=".csv,text/csv">
+        </div>
+        <div><button id="run" class="primary" type="submit">Подготовить предпросмотр</button></div>
+    </form>
+    <div id="status" role="status"></div>
+    <section id="output" hidden aria-label="Результат сценария">
+        <form id="draft" hidden>
+            <label for="discipline">Дисциплина из PDF</label>
+            <select id="discipline" required></select>
+            <label for="course">Курс</label>
+            <select id="course" required></select>
+            <label for="draft-name">Название плана</label>
+            <input id="draft-name" maxlength="220" required>
+            <label for="catalog-subject">Название дисциплины в МЭШ</label>
+            <input id="catalog-subject" maxlength="180" required>
+            <label for="specialty">Специальность</label>
+            <input id="specialty" maxlength="160" required>
+            <label for="qualification">Квалификация</label>
+            <input id="qualification" maxlength="160" required>
+            <label for="year">Год поступления</label>
+            <input id="year" type="number" min="2020" max="2049" required>
+            <label for="basis">База обучения</label>
+            <select id="basis" required>
+                <option value="">Выберите базу</option>
+                <option value="9">9 класс</option>
+                <option value="11">11 класс</option>
+            </select>
+            <label id="pdf-review" hidden><input id="pdf-accepted" type="checkbox"> Проверил(а) замечания к таблице</label>
+            <button id="create-draft" type="submit" class="primary">Создать черновик в МЭШ</button>
+        </form>
+        <div id="preview"></div>
+        <output id="pdf-hours" hidden></output>
+        <button id="save" type="button">Скачать результат</button>
+    </section>
+</body>
+</html>

@@ -1,0 +1,142 @@
+/*
+ 📊 MESH Absences & Dossier (v9.0)
+ */
+(function() {
+    console.log("📊 MESH Absences v9.0: Режим взвешенного среднего балла");
+
+    let isEnabled = true;
+    const syncSettings = () => {
+        chrome.storage.sync.get(['calcAttendance'], (data) => {
+            if (data && data.calcAttendance !== undefined) isEnabled = data.calcAttendance;
+        });
+    };
+    syncSettings();
+
+    chrome.runtime.onMessage.addListener((req) => {
+        if (req.action === "updateSettings") syncSettings();
+    });
+
+    const tooltip = document.createElement('div');
+    tooltip.style.cssText = `
+        position: fixed; display: none; z-index: 1000001;
+        background: #111827; border: 1px solid #4b5563; border-radius: 12px;
+        padding: 16px; color: white; font-family: -apple-system, system-ui, sans-serif;
+        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); pointer-events: none;
+        min-width: 260px; border-left: 4px solid #3b82f6;
+    `;
+    document.body.appendChild(tooltip);
+
+    function parseStudentRow(row) {
+        let stats = { 
+            n: 0, 
+            sick: 0, 
+            weightedSum: 0, 
+            weightTotal: 0, 
+            count: 0 
+        };
+        
+        // Находим все ячейки, которые могут содержать оценки
+        const cells = row.querySelectorAll('[data-test-component*="markCell"]');
+        
+        cells.forEach(cell => {
+            const attr = cell.getAttribute('data-test-component') || '';
+            // Пропускаем системные ячейки итогов
+            if (attr.includes('_average') || attr.includes('internalMark')) return;
+
+            // Проверка на пропуски (н) или болезнь
+            const text = cell.innerText.trim().toLowerCase();
+            if (text.includes('н')) { stats.n++; return; }
+            if (['б', 'у', 'п'].some(v => text.includes(v))) { stats.sick++; return; }
+
+            // Логика взвешенной оценки:
+            // Обычно первый span - оценка, второй - коэффициент (вес)
+            const spans = cell.querySelectorAll('span');
+            if (spans.length >= 1) {
+                const grade = parseInt(spans[0].innerText.trim());
+                // Если есть второй span - это вес, если нет - вес 1
+                const weight = spans.length >= 2 ? parseInt(spans[spans.length - 1].innerText.trim()) : 1;
+
+                if (!isNaN(grade) && grade >= 2 && grade <= 5) {
+                    const finalWeight = isNaN(weight) ? 1 : weight;
+                    stats.weightedSum += (grade * finalWeight);
+                    stats.weightTotal += finalWeight;
+                    stats.count++;
+                }
+            }
+        });
+
+        const avg = stats.weightTotal > 0 
+            ? (stats.weightedSum / stats.weightTotal).toFixed(2) 
+            : "0.00";
+
+        return { ...stats, avg };
+    }
+
+    function getStudentName(row) {
+        // Ищем span с атрибутом title
+        const nameSpan = row.querySelector('span[title]');
+        if (nameSpan) return nameSpan.getAttribute('title');
+
+        // Иначе ищем span с текстом, игнорируя короткие цифры
+        const spans = row.querySelectorAll('span');
+        for (let s of spans) {
+            const t = s.innerText.trim();
+            if (t.length > 3 && isNaN(t)) return t;
+        }
+        return "Ученик";
+    }
+
+    document.addEventListener('mouseover', (e) => {
+        if (!isEnabled) return;
+
+        const row = e.target.closest('tr, [role="row"]');
+        if (!row) return;
+
+        // Показываем тултип при наведении на имя или начало строки
+        const isNameArea = e.target.closest('td:first-child') || e.target.hasAttribute('title');
+        
+        if (isNameArea) {
+            const stats = parseStudentRow(row);
+            if (stats.count === 0 && stats.n === 0 && stats.sick === 0) return;
+
+            const name = getStudentName(row);
+
+            tooltip.innerHTML = `
+                <div style="font-size:10px; text-transform:uppercase; color:#9ca3af; margin-bottom:8px; letter-spacing:1px;">Профиль ученика</div>
+                <div style="font-weight:700; font-size:15px; margin-bottom:12px; color:#fff; border-bottom:1px solid #374151; padding-bottom:8px;">${name}</div>
+                
+                <div style="display:grid; grid-template-columns: 1fr auto; gap:8px; font-size:13px;">
+                    <span style="color:#d1d5db;">Взвешенный балл:</span>
+                    <b style="color:${stats.avg >= 4.5 ? '#10b981' : (stats.avg >= 3.5 ? '#fbbf24' : '#f87171')}; font-size:15px;">${stats.avg}</b>
+                    
+                    <span style="color:#d1d5db;">Пропуски (Н):</span>
+                    <b style="color:#ef4444;">${stats.n}</b>
+                    
+                    <span style="color:#d1d5db;">По болезни:</span>
+                    <b style="color:#3b82f6;">${stats.sick}</b>
+                    
+                    <span style="color:#d1d5db;">Сумма весов:</span>
+                    <b style="color:#fff;">${stats.weightTotal}</b>
+                </div>
+                
+                <div style="margin-top:12px; padding-top:8px; border-top:1px dashed #374151; font-size:10px; color:#6b7280; line-height:1.2;">
+                    Расчет: (Оценка × Вес) / Сумма весов.<br>Игнорируются системные итоги.
+                </div>
+            `;
+            tooltip.style.display = 'block';
+        }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (tooltip.style.display === 'block') {
+            tooltip.style.left = (e.clientX + 20) + 'px';
+            tooltip.style.top = (e.clientY + 10) + 'px';
+        }
+    });
+
+    document.addEventListener('mouseout', (e) => {
+        if (e.target.tagName === 'TD' || e.target.tagName === 'SPAN') {
+            tooltip.style.display = 'none';
+        }
+    });
+})();

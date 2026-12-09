@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><StartupObject>SpeedMesh.SmokeTest</StartupObject></PropertyGroup>
+<ItemGroup>
+<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+<PackageReference Include="PdfPig" Version="0.1.16" />
+<Compile Include="../../desktop/*.cs" Link="Product/%(Filename)%(Extension)" />
+<EmbeddedResource Include="../../manifest.json;../../*.js;../../*.html" LogicalName="extension/%(Filename)%(Extension)" />
+<EmbeddedResource Include="../../icons/*.png" LogicalName="extension/icons/%(Filename)%(Extension)" />
+<EmbeddedResource Include="../../desktop/mesh_export_adapter.py" LogicalName="mesh-export-adapter.py" />
+<EmbeddedResource Include="../../desktop/ktp-draft.js" LogicalName="ktp-draft.js" />
+</ItemGroup>
+<Target Name="RemoveUnusedWpf" BeforeTargets="ResolveAssemblyReferences"><ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup></Target>
+</Project>

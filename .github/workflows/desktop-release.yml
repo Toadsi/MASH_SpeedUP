@@ -1,0 +1,42 @@
+name: Windows installer
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'Toadsi/MASH_SpeedUP'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare the Inno Setup compiler
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          $directory = Join-Path $env:RUNNER_TEMP 'InnoCompiler'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
+          $signature = Get-AuthenticodeSignature -LiteralPath $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Pyrsys B.V.') {
+              throw 'Inno Setup signature verification failed.'
+          }
+          $process = Start-Process $setup -ArgumentList '/PORTABLE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/SP-','/NORESTART',("/DIR=`"$directory`""),'/TASKS=' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Inno Setup installation failed.' }
+          "INNO_COMPILER=$(Join-Path $directory 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a version tag in the format v2.2.0.' }
+          & ./desktop/build-installer.ps1 -InnoCompiler $env:INNO_COMPILER -Version ($env:GITHUB_REF_NAME.Substring(1))
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create $env:GITHUB_REF_NAME desktop/dist/SpeedMesh-Setup.exe --verify-tag --generate-notes --latest
